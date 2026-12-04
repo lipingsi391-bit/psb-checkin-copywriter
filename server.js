@@ -13,6 +13,18 @@ const STATS_TIME_ZONE = process.env.STATS_TIME_ZONE || 'Asia/Shanghai';
 loadDotEnv(path.join(ROOT, '.env'));
 
 const PROGRAMS = {
+  MBA: {
+    name: '工商管理硕士（MBA）',
+    tags: '#MBA #工商管理硕士',
+    rankings: [
+      '巴黎商学院在2026年QS MBA专业欧洲排名中位列第83。',
+      '巴黎商学院在2026年《费加罗报》Best MBA法国排名中位列第10。'
+    ]
+  },
+  DBA: {
+    name: '工商管理博士（DBA）',
+    tags: '#DBA #工商管理博士 #在职博士'
+  },
   EMIF: {
     name: '高级国际金融硕士',
     tags: '#金融硕士 #金融'
@@ -36,15 +48,20 @@ const MODES = {
   graduation: '毕业典礼'
 };
 
-const GENERAL_TAGS = '#巴黎商学院 #布克在职研 #布克硕博 #在职研究生 #在职硕士';
+const DBA_GENERAL_TAGS = '#巴黎商学院 #高顿布克 #高顿布克硕博 #高顿布克';
+const GENERAL_TAGS = '#巴黎商学院 #高顿布克 #高顿布克硕博 #高顿布克 #在职研究生 #在职硕士';
 
 const AI_PROMPT_RULES = [
   '标题控制在18-20个字之间。',
-  '正文必须是小红书风格、真实学员视角。',
+  '用在职学员第一人称写一条轻松开心的小红书典礼打卡，直接说今天开学或毕业的心情。语气像分享好消息，不写招生软文、宣传口号、学习心得报告。不要加招生引导。',
+  '典礼和喜悦是主角。开学自然带一句对专业的期待，毕业自然带一句学到的东西；专业和在职身份都顺带提，不做课程罗列，不为了凑字扩写案例。',
+  '不为了显得真实而编具体场景、道具、私人故事、对话、岗位经历或结果。不要写旧包口袋、试穿白衬衫、买围巾、翻账单等刻意切入。没有相关素材就用日常口语直接表达感受。',
+  '变化来自句式、节奏和感受侧重点，不靠杜撰不同人生经历；不用统一的开头、结尾或空泛的成长套话。',
   '根据用户选择的开学典礼或毕业典礼输出对应场景文案。',
-  '正文控制在250-300字之间，并明确提及学制1年。',
+  '正文控制在250-300字之间，不含标题与标签。',
   '不得提及身在法国巴黎、去巴黎、塞纳河畔、上海等地点表达，只写参加典礼。',
   '内容保持真实，只使用巴黎商学院给定事实。',
+  '默认不写排名，也不留下排名占位符。认证等院校事实不是必写，自然贴合时最多顺带提一项，不堆背书。',
   '必须带通用标签和所选专业对应标签。'
 ];
 
@@ -52,9 +69,20 @@ const PSB_FACTS = [
   '巴黎商学院（Paris School of Business, 简称PSB）是一所国家认可的法国商科管理学院。',
   '巴黎商学院成立于1974年，是法国精英制商学院大学校联盟成员之一。',
   '巴黎商学院同时拥有AACSB、EQUIS、AMBA三大认证。',
-  '巴黎商学院在法国《费加罗报》全法商学院排名第4位。',
-  '巴黎商学院在法国《巴黎人报》全法POST-BAC项目排名全法第4位。',
-  '项目为线上学习的在职硕士，学制1年。'
+  '2026年英国《金融时报》管理学专业全球排名第17。',
+  '2025年英国《金融时报》商学院欧洲排名第69。',
+  '2026年QS MBA专业欧洲排名第83。',
+  '2026年《挑战》（Challenges）Post-Bac五年制商学院法国排名第7。',
+  '2026年《费加罗报》管理学专业法国排名第6。',
+  '2026年《费加罗报》Best MBA法国排名第10。',
+  '2026年《巴黎人学生报》Post-Bac法国排名第5。',
+  '2025年《巴黎人学生报》Management International法国排名第10。'
+];
+
+const MASTER_RANKING_SENTENCES = [
+  '巴黎商学院在2025年英国《金融时报》欧洲商学院排名中位列第69。',
+  '巴黎商学院的管理学专业在2026年英国《金融时报》全球排名中位列第17。',
+  '巴黎商学院的管理学专业在2026年《费加罗报》法国排名中位列第6。'
 ];
 
 const MIME_TYPES = {
@@ -178,7 +206,10 @@ async function handleGenerate(req, res) {
 
   try {
     const content = await callArk(buildPrompt(mode, program));
-    return sendJson(res, 200, { content, source: 'ark' });
+    const mainText = content.trim().replace(/(?:\n[ \t]*#[^\n]*)+$/, '').trimEnd();
+    const tags = program === 'DBA' ? DBA_GENERAL_TAGS : GENERAL_TAGS;
+    const formatted = [mainText, tags, PROGRAMS[program].tags].join('\n');
+    return sendJson(res, 200, { content: formatted, source: 'ark' });
   } catch (err) {
     console.error(err);
     return sendJson(res, 502, {
@@ -190,13 +221,28 @@ async function handleGenerate(req, res) {
 
 function buildPrompt(mode, program) {
   const programInfo = PROGRAMS[program];
+  const isDba = program === 'DBA';
+  const programInstructions = isDba ? [
+    '以在职博士学员第一人称写典礼记录，开头直接分享开学或毕业的心情，不要求先编一个管理问题。',
+    'DBA项目学制3年。教学语言为中、英文双语（提供同声传译），授课方式为线上+线下。按场景选用；不推断线下地点、出勤频率、师资或学员经历。',
+    '如自然相关，可以顺带提一个研究训练方向，例如文献阅读、研究设计或论文工作坊。不把参考课表说成每个人都亲身经历过的课程或成果。',
+    '课程为该届参考安排。不要代写具体职务、研究成果、论文题目、导师原话、活动地点、升职或获奖经历；不要加招生引导。',
+    mode === 'opening'
+      ? '开学写重新开始学习的开心或对研究训练的期待。'
+      : '毕业先庆祝完成学业，再自然提到训练带来的一点认识；不虚构工作事例。'
+  ] : [
+    program === 'MBA'
+      ? '只在自然贴合时提一句工商管理的学习期待或收获。不自行推断MBA学制、授课方式和具体课程。'
+      : '项目为线上学习的在职硕士，学制1年。仅在自然贴合时带到，不必每篇都列这些信息。'
+  ];
   return [
     `为巴黎商学院PSB${programInfo.name}生成一篇${MODES[mode]}小红书打卡文案。`,
     ...AI_PROMPT_RULES.map((rule) => `- ${rule}`),
-    `通用标签：${GENERAL_TAGS}`,
+    ...programInstructions,
+    `通用标签：${isDba ? DBA_GENERAL_TAGS : GENERAL_TAGS}`,
     `专业标签：${programInfo.tags}`,
     '可用事实：',
-    ...PSB_FACTS.map((fact) => `- ${fact}`),
+    ...PSB_FACTS.filter((fact) => !fact.includes('排名')).map((fact) => `- ${fact}`),
     '格式：第一行标题；第二行起正文；最后两行分别放通用标签和专业标签。不要解释，不要 Markdown。'
   ].join('\n');
 }

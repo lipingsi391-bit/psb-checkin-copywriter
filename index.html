@@ -92,16 +92,65 @@
 
   /* ============ Hero banner ============ */
   .hero-banner{
+    position:relative;
+    isolation:isolate;
+    overflow:hidden;
+    container-type:inline-size;
     width:100%;
-    background:var(--brand-blue);
-    display:block;
-    line-height:0;
+    aspect-ratio:1232 / 570;
+    background:#233766;
     border-bottom:3px solid var(--brand-red);
+    --hero-time:760ms;
+    --hero-ease:cubic-bezier(.4,0,.2,1);
   }
-  .hero-banner-img{
-    width:100%;
-    height:auto;
+  .hero-campus,.hero-graduation{
+    position:absolute;
+    top:0;
+    height:100%;
     display:block;
+    pointer-events:none;
+    transition:opacity var(--hero-time) var(--hero-ease),transform var(--hero-time) var(--hero-ease);
+  }
+  .hero-campus{
+    right:0;
+    width:66%;
+    object-fit:cover;
+    object-position:center 33%;
+    -webkit-mask-image:linear-gradient(to right,transparent,rgba(0,0,0,.15) 10%,rgba(0,0,0,.68) 27%,black 46%);
+    mask-image:linear-gradient(to right,transparent,rgba(0,0,0,.15) 10%,rgba(0,0,0,.68) 27%,black 46%);
+  }
+  .hero-graduation{
+    left:-10%;
+    width:61%;
+    object-fit:cover;
+    object-position:54% 48%;
+    opacity:0;
+    transform:translateX(-9%);
+    -webkit-mask-image:linear-gradient(to right,black 0%,black 61%,transparent 99%);
+    mask-image:linear-gradient(to right,black 0%,black 61%,transparent 99%);
+  }
+  .hero-motto{
+    position:absolute;
+    top:50%;
+    left:4%;
+    width:46%;
+    margin:0;
+    color:white;
+    font-family:'Inter','Helvetica Neue',Arial,sans-serif;
+    font-size:clamp(18px,6.2vw,27px);
+    font-size:6.2cqw;
+    font-weight:700;
+    letter-spacing:-.025em;
+    line-height:1.2;
+    transform:translate(0,-50%);
+    transition:transform var(--hero-time) var(--hero-ease);
+  }
+  .hero-motto span{display:block;white-space:nowrap;}
+  .mode-graduation .hero-campus{opacity:0;transform:translateX(6%);}
+  .mode-graduation .hero-graduation{opacity:1;transform:translateX(0);}
+  .mode-graduation .hero-motto{transform:translate(106%,-50%);}
+  @media (prefers-reduced-motion:reduce){
+    .hero-campus,.hero-graduation,.hero-motto{transition:none;}
   }
 
   /* ============ Sections ============ */
@@ -300,6 +349,8 @@
     max-height:380px;overflow-y:auto;
     -webkit-user-select:text;user-select:text;
   }
+  .copy-selection{display:block;width:100%;height:12rem;padding:16px;font-family:inherit;font-size:16px;line-height:1.6;resize:vertical;}
+  .copy-selection[hidden]{display:none;}
   .output-body .first-line{
     font-family:'Noto Serif SC',serif;
     font-size:15.5px;font-weight:800;color:var(--ink);
@@ -316,6 +367,9 @@
   }
   body.mode-graduation .output-body .tag{color:var(--brand-red);}
   .output-footer{
+    display:grid;
+    grid-template-columns:minmax(0,1fr);
+    gap:10px;
     padding:12px 16px 16px;
     border-top:1px solid var(--line);
     background:var(--paper-2);
@@ -330,6 +384,30 @@
     letter-spacing:1.5px;cursor:pointer;
     display:flex;align-items:center;justify-content:center;gap:9px;
     transition:all .2s;
+  }
+  .wechat-paste-tip{
+    grid-column:1 / -1;
+    margin:0;
+    color:var(--ink-2);
+    font-size:12px;
+    line-height:1.55;
+  }
+  .album-btn{
+    min-height:44px;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    font-family:inherit;
+    font-weight:700;
+    font-size:13px;
+    line-height:1.4;
+    letter-spacing:.6px;
+    text-decoration:none;
+    text-align:center;
+  }
+  .album-btn{color:var(--brand-blue);border:1px solid currentColor;margin-bottom:20px;background:white;}
+  .copy-btn:focus-visible,.album-btn:focus-visible{
+    outline:2px solid var(--brand-blue);outline-offset:2px;
   }
   .copy-btn:active{transform:scale(0.98);}
   .copy-btn.opening{background:var(--brand-blue);}
@@ -419,7 +497,9 @@
 
     <!-- Hero banner -->
     <section class="hero-banner">
-      <img class="hero-banner-img" src="assets/psb-hero.png" alt="Build bridges, shape a better world" />
+      <img class="hero-campus" src="assets/psb-campus.jpg" alt="" />
+      <img class="hero-graduation" src="assets/psb-graduation.jpg" alt="" />
+      <p class="hero-motto" lang="en"><span>Build bridges,</span> <span>shape a better</span> <span>world.</span></p>
     </section>
 
     <!-- Mode selector -->
@@ -432,12 +512,12 @@
         <span class="section-hint">CÉRÉMONIE</span>
       </div>
       <div class="mode-grid">
-        <button class="mode-card" id="mode-opening" onclick="setMode('opening')">
+        <button class="mode-card" id="mode-opening" aria-pressed="false" onclick="setMode('opening')">
           <span class="title serif">开学典礼</span>
           <span class="meta">学术起点 · 入学打卡</span>
           <span class="ribbon"></span>
         </button>
-        <button class="mode-card" id="mode-graduation" onclick="setMode('graduation')">
+        <button class="mode-card" id="mode-graduation" aria-pressed="false" onclick="setMode('graduation')">
           <span class="title serif">毕业典礼</span>
           <span class="meta">高光时刻 · 荣耀加冕</span>
           <span class="ribbon"></span>
@@ -483,6 +563,20 @@
             <span class="desc">Executive Master in Education Management</span>
           </span>
         </button>
+        <button class="prog" id="prog-MBA" onclick="selectProgram('MBA')">
+          <span class="code">MBA</span>
+          <span class="meta-wrap">
+            <span class="name">工商管理硕士</span>
+            <span class="desc">Master of Business Administration</span>
+          </span>
+        </button>
+        <button class="prog" id="prog-DBA" onclick="selectProgram('DBA')">
+          <span class="code">DBA</span>
+          <span class="meta-wrap">
+            <span class="name">工商管理博士</span>
+            <span class="desc">Doctorate of Business Administration</span>
+          </span>
+        </button>
       </div>
     </section>
 
@@ -510,16 +604,16 @@
           <span class="seal">巴黎商学院 · 官方</span>
         </div>
         <div class="output-body" id="content-container"></div>
+        <textarea class="copy-selection" id="copy-selection" aria-label="整篇打卡文案" readonly hidden></textarea>
         <div class="output-footer">
-          <button class="copy-btn" id="copy-btn" onclick="copyContent()">
-            <span>一键复制 · 去小红书发布</span>
-            <span>→</span>
-          </button>
+          <button type="button" class="copy-btn" id="copy-btn" onclick="copyContent()">一键复制</button>
+          <p class="wechat-paste-tip" id="wechat-paste-tip" hidden>看到“已复制整篇文案”后，从手机桌面打开小红书，在笔记正文框长按粘贴。</p>
         </div>
       </div>
     </div>
 
     <div class="foot">
+      <a class="album-btn" href="https://live.pailixiang.com/album/a14463655558" target="_blank" rel="noopener noreferrer">点击进入直播相册</a>
       <div class="divider">
         <span class="bar"></span>
         <span class="mid"><b></b><i></i></span>
@@ -540,84 +634,100 @@
 
 <script>
 const copywritingDatabase = {
-  opening: {
-    EMIF: [
-      "🎓开学典礼打卡｜在职人的金融进阶开始了\n今天参加巴黎商学院PSB开学典礼，终于有了「我真的开始读研了」的实感。选择高级国际金融硕士，是想把工作里零散的财务、投融资和资本市场经验，系统补成一套能长期使用的能力。PSB成立于1974年，是国家认可的法国商科管理学院，也是法国精英制商学院大学校联盟成员，同时拥有AACSB、EQUIS、AMBA三大认证。线上学习对在职人很友好，也更考验自律。希望接下来的课程，能让我在每一次业务判断里更稳、更清醒。",
-      "💼开学典礼后，我决定认真升级金融能力\n参加完巴黎商学院PSB开学典礼，心里最强烈的感受是：在职学习不是逃离工作，而是把工作里的问题带回课堂重新拆解。读高级国际金融硕士，是想系统补齐国际金融、风险管理、投融资决策这些能力。PSB是国家认可的法国商科管理学院，拥有AACSB、EQUIS、AMBA三大认证，在全法商学院和POST-BAC项目榜单中都位居第4。接下来一边工作一边线上学习，时间会紧，但目标也更清楚：把金融思维真正用到实际决策里。"
+  "opening": {
+    "EMIF": [
+      "巴黎商学院开学啦，国际金融新生来报到\n\n巴黎商学院国际金融硕士开学啦！今天最想说的就是，能在工作之外认真学一点自己一直有兴趣的东西，真的挺开心。选了国际金融，也算是把原来零零散散的好奇，变成了一件可以慢慢做下去的事。\n\n接下来想把国际金融的基础理顺，再去看汇率、资本市场和风险这些平时听到很多、却不一定有机会系统了解的话题。现在不用急着给自己定多厉害的目标，能把一个陌生的概念学明白，就已经很有成就感了。\n\n今天先高高兴兴当一回新生。工作照常，学习也正式开始。希望以后回看这条笔记，还能记得那种虽然不知道接下来会有多忙，但已经有点等不及开课的心情。",
+      "在职读国际金融，给重新开学的自己留个纪念\n\n我的国际金融硕士从今天开始了📚 一边工作一边读研，听上去好像要把日程排得很满，但现在的我，期待还是比紧张多一点。既然是自己选的专业，也想好好享受这次重新做学生的机会。\n\n我最期待的是从金融的角度看看企业是怎么做决定的。融资、投资和风险管理，原来在我脑子里是分开的几件事，接下来想把它们放在一起理解。没有必要一开学就逼自己什么都会，先跟着课程，把真正感兴趣的地方多弄懂一些就好。\n\n给巴黎商学院的第一条开学记录。想说的话其实挺简单：很高兴开始，也很高兴接下来不只有工作，还会有一些新的东西等着我学。"
     ],
-    EMAP: [
-      "🧠开学典礼打卡｜开始系统学习心理学管理\n今天参加巴黎商学院PSB开学典礼，最真实的感受是：工作越久，越发现管理不是只看流程和KPI，很多问题背后都是人的动机、沟通和情绪。选择应用心理学管理硕士，是想把过去靠经验处理团队问题的方式，升级成更有方法论的专业能力。PSB成立于1974年，是国家认可的法国商科管理学院，同时拥有AACSB、EQUIS、AMBA三大认证。线上学习很适合在职节奏，也提醒我要把每一节课都落到真实工作里。",
-      "📚开学典礼之后，给自己一个新的管理课题\n参加巴黎商学院PSB开学典礼时，我突然意识到，自己想提升的不只是职位，而是看懂组织和人的能力。应用心理学管理硕士对我来说很适合：一边保持工作节奏，一边系统学习组织行为、沟通、激励和决策心理。PSB是法国精英制商学院大学校联盟成员，拥有AACSB、EQUIS、AMBA三大认证，学术背景让我更安心。接下来的线上学习，希望我能少一点凭感觉管理，多一点专业判断和长期耐心。"
+    "EMAP": [
+      "巴黎商学院开学啦，这次来读心理学管理\n\n开学快乐！今天正式开始读巴黎商学院的应用心理学管理硕士。工作以后还能重新做学生，感觉挺新鲜的。以前说起心理学，总觉得它离管理有点远；后来越想越觉得，沟通、合作和做决定，其实都绕不开对人的理解。\n\n这次想认真学一学，人为什么会对同一件事有不同的看法，也想弄明白自己的第一反应是怎么来的。比起学几句立刻能用的话，我更期待的是遇到不理解的事时，能多想一个可能的原因，而不是急着替别人做结论。\n\n今天先给自己留条开学打卡。很开心有了一个可以持续学习的机会，也希望接下来的我，不用每次都表现得很懂，但愿意把不懂的地方接着问下去。",
+      "在职读心理学管理，好久没说过我是新生了\n\n今天换个身份来打卡：应用心理学管理硕士新生。知道自己接下来还有工作要忙，但真正开始读书，心里还是很雀跃。巴黎商学院的开学典礼，也算是帮我把「有空想学」正式变成了「现在开始学」。\n\n我对这个专业的期待不复杂。想多了解一些关于情绪、动机和团队关系的知识，看看我们在跟别人合作时，那些说不明白的感受，可以怎么理解。学心理学不代表要把每个人都分析一遍，我更喜欢先从认识自己的判断习惯开始。\n\n今天也没必要给未来的自己提太多要求。把手上的工作做好，给学习留一点时间，有不明白的就慢慢弄清楚。很高兴能在现在这个阶段，再认真做一次学生。"
     ],
-    EMLF: [
-      "👜开学典礼打卡｜把审美热爱变成专业能力\n今天参加巴黎商学院PSB开学典礼，感觉自己终于把对奢侈品和时尚的兴趣，认真放进了一段系统学习里。选择奢侈品与时尚管理硕士，不只是因为喜欢品牌和美学，更想理解高端消费、品牌叙事、零售运营和客户体验背后的商业逻辑。PSB成立于1974年，是国家认可的法国商科管理学院，拥有AACSB、EQUIS、AMBA三大认证，在全法商学院排名中位居前列。线上学习对在职人来说很友好，也需要把热爱变成持续行动。",
-      "✨开学典礼后，认真开始我的时尚管理进阶\n参加巴黎商学院PSB开学典礼后，最想记录的是：喜欢时尚是一回事，真正理解品牌如何被管理、被运营、被长期塑造，是另一回事。读奢侈品与时尚管理硕士，是想把审美判断、市场洞察和商业思维放在同一个系统里学习。PSB是国家认可的法国商科管理学院，同时拥有AACSB、EQUIS、AMBA三大认证，POST-BAC项目排名全法第4。接下来用线上学习兼顾工作和成长，希望自己慢慢成为更专业的品牌管理者。"
+    "EMLF": [
+      "从喜欢时尚到认真学，巴黎商学院开学啦\n\n今天来报个到，巴黎商学院奢侈品与时尚管理硕士开学了！从喜欢时尚，到愿意认真读一门和它有关的专业，心情其实挺简单的：很喜欢，也真的很想多懂一点。以前更多是凭喜好认识一个品牌，现在终于有机会看到品牌是怎么被经营起来的。\n\n接下来最期待了解的是品牌定位和消费者到底有什么关系。一个品牌想让别人怎么认识它，和消费者实际感受到什么，中间应该有不少值得学的东西。除了认识更多品牌，我也想试着把自己喜欢它们的原因讲得更清楚一些。\n\n工作照常，读书也要开始啦。很高兴这一次可以把兴趣当成一件正经事来学，先给开学这天记上一笔。",
+      "在职时尚管理硕士开学了，终于等到今天\n\n今天可以大方介绍一下我的新身份：巴黎商学院奢侈品与时尚管理硕士新生。等到开学这天，终于能放下「到底什么时候开始」的惦记，实实在在地说一句，我要去学自己感兴趣的专业了✨\n\n以前谈时尚更多是在聊风格和审美，读这个专业更想弄明白，品牌和生意怎么连在一起。品牌为什么有不同的受众、零售体验怎么影响顾客、流行换得这么快的时候怎样把自己的方向守住，这些都是我特别想弄懂的。\n\n暂时不打算把它写成很宏大的职业规划。就想在忙工作之外，给兴趣多一点认真的时间。开学快乐，希望这段学习里有很多让我觉得「原来如此」的时刻。"
     ],
-    EMEM: [
-      "📚开学典礼打卡｜教育管理这条路重新启程\n今天参加巴黎商学院PSB开学典礼，心里有一种很踏实的开始感。做教育相关工作越久，越发现情怀很重要，但系统管理能力同样重要。选择教育管理硕士，是想把学校运营、组织治理、团队协作和战略决策这些内容系统补起来。PSB成立于1974年，是国家认可的法国商科管理学院，拥有AACSB、EQUIS、AMBA三大认证，也在全法商学院榜单中位居前列。线上学习适合在职节奏，接下来希望把课程里学到的方法，慢慢用回真实教育场景。",
-      "🎓参加开学典礼后，给教育人的自己充一次电\n巴黎商学院PSB开学典礼结束后，我更确定这次读教育管理硕士不是一时冲动。每天在教育现场处理问题，越能感受到管理不是简单排课、招生或沟通，而是长期的组织能力建设。PSB是国家认可的法国商科管理学院，成立于1974年，同时拥有AACSB、EQUIS、AMBA三大认证，学术和商科背景都很扎实。接下来的线上学习，我想把教育经验和管理方法真正结合起来，让自己在专业路上走得更稳。"
+    "EMEM": [
+      "巴黎商学院教育管理开学，今天来当新生\n\n今天是巴黎商学院教育管理硕士开学的日子。好久没有认真说过「我要开学了」，现在说出来还是会笑。一边工作一边重新做学生，接下来不一定轻松，但能为自己感兴趣的事腾出时间，感觉已经是个挺好的开始。\n\n读教育管理，最想弄懂的是一件教育上的好事，要怎样才能做得长久。课程和学习体验当然重要，团队怎么配合、资源怎么安排，也同样值得学。平时很容易先顾着把事情做完，难得有机会退一步，看一看这些环节其实怎样连在一起。\n\n先给这个新阶段留一条记录。暂时没有特别宏大的目标，就是想学得认真一点，保持好奇，看看自己以后会对教育这件事多出哪些理解。",
+      "教育管理硕士开学啦，终于不用纠结要不要读\n\n今天开学啦📚 读的是巴黎商学院教育管理硕士。 自己选的方向，真的开始以后，和之前反复想「要不要读」的心情完全不一样。现在最明显的感受就是，终于不用再纠结什么时候开始了。\n\n我对教育管理感兴趣，不只因为想学怎么组织一个项目。我也想知道，从定下目标到真正让人学到东西，中间到底有哪些决定会影响结果。希望接下来能多认识几种做法，也能更清楚地理解，为什么有些安排在一个地方好用，换个环境却不一样。\n\n接下来就一边工作，一边把这个专业读起来。今天先享受开学的好心情，不提前为忙不忙烦恼。很开心，日常生活里又多了一件可以期待的事。"
+    ],
+    "MBA": [
+      "MBA开学啦，工作以后我又回来读书了\n\n今天正式加入巴黎商学院 MBA 新生队伍！工作以后重新开始读书，当然知道接下来会忙，但也正因为是自己选的，开始的感觉挺不一样。现在最大的期待，是工作以外又有一件可以长期学下去、而且愿意认真学的事。\n\n选工商管理硕士，是想把原先分开看的业务、财务和团队管理放到一起理解。很多事情单看一个角度，好像答案很明确；换到另一个角度，可能又有不同的考虑。我想趁这段学习，把这些考虑多听懂一点，也让自己的判断不只靠熟悉的经验。\n\n先把今天这份开心记下来。开学第一天，不必把未来规划得明明白白。愿意开始，也愿意为这次选择留出时间，已经是个很好的起点。",
+      "巴黎商学院MBA开学，今天多了个新身份\n\n我的新身份：巴黎商学院工商管理硕士新生。今天开学，心情比预想中轻松不少。之前总想着工作有这么多事，什么时间开始才合适；现在觉得，不一定要等手上的事情都做完，学习也可以是正常生活的一部分。\n\n接下来想多了解公司做决定时，业务、资源和长期目标是怎么一起被考虑的。以前听到战略或者管理，总觉得词挺大；我想读完之后，能用更简单的话说清楚，一件事为什么要做、什么时候做，以及做了以后怎么知道有没有用。\n\n给今天留条开学笔记。没有什么必须马上改变的计划，就是挺高兴，接下来又有很多新东西可以学。先做个愿意问问题的学生，剩下的慢慢来。"
+    ],
+    "DBA": [
+      "巴黎商学院DBA开学，我又开始做学生了\n\n今天在巴黎商学院工商管理博士项目开学啦！工作了这么久，还能有一次以新生身份出发的机会，心情挺奇妙的。紧张当然有，不过更多的是高兴。选择读 DBA，单纯是想给自己留出时间，把一些长期感兴趣的问题研究得更明白。\n\n现在最期待的是学习怎么把一个大的管理问题慢慢问清楚。先了解别人已经研究到了哪里，再看看哪些经验可以用证据检验。这样的过程可能比直接给出一个判断慢很多，但也正是我愿意重新学习的地方。\n\n今天先不写读博计划书，就留一条开学纪念。很开心正式开始，也希望接下来能一直保留这份一点都不想敷衍的好奇心。",
+      "工商管理博士开学，给我的在职读博留个开头\n\n给我的巴黎商学院 DBA 开学留个记录。工作以后还会再开始一段学习，这件事以前只是想想，走到开学这天，反倒没有想象中那么严肃。第一反应就是挺开心的：接下来有机会好好弄懂一些自己真正在意的事情。\n\n我想从研究方法开始学起。对熟悉的管理问题，我们很容易先有一个看法，但要把看法讲清楚，再找到能支持它的证据，并没有那么容易。读工商管理博士，我期待的是慢一点也没关系，把问题问得准一些，比立刻说出一个漂亮的答案更重要。\n\n接下来既要工作，也要给读书留时间。今天不用把事情安排到最后一天，先认真看待开始这一步。新阶段，开学快乐。"
     ]
   },
-  graduation: {
-    EMIF: [
-      "🎓毕业典礼打卡｜这段金融学习终于结课了\n今天参加巴黎商学院PSB毕业典礼，回头看这段线上学习，最深的感受是：在职读硕士真的不轻松。白天处理工作，晚上消化课程，把国际金融、资本市场、风险管理和投融资逻辑一点点串起来，过程很累，但很值得。PSB成立于1974年，是国家认可的法国商科管理学院，拥有AACSB、EQUIS、AMBA三大认证，也在全法商学院排名中位居前列。对我来说，毕业不是结束，而是把这套更系统的金融思维带回实际业务里，继续做更稳的判断。",
-      "💹毕业典礼这天，想感谢坚持读完的自己\n参加巴黎商学院PSB毕业典礼，才发现这1年的碎片时间真的被自己攒成了成果。从一开始只想补金融知识，到后来能更系统地看公司金融、投资逻辑、风险控制和全球市场，我能感觉到思维方式在变化。PSB是法国精英制商学院大学校联盟成员，拥有AACSB、EQUIS、AMBA三大认证，办学背景扎实。线上学习没有想象中轻松，但它让我在工作之外重新建立学习节奏。毕业快乐，也继续保持清醒的金融判断力。"
+  "graduation": {
+    "EMIF": [
+      "巴黎商学院国际金融硕士，今天顺利毕业啦\n\n国际金融硕士毕业啦！从开学时候觉得还有好久，到现在可以大大方方说一句「我读完了」，心里真的很开心。边工作边读书有忙的时候，不过毕业这天回头看，第一反应是想认真夸夸坚持读完的自己。\n\n以前看金融信息，我往往先记住结论。现在更愿意多问一句：这个判断基于什么条件，如果条件变了，结论还成立吗？不见得每次都能马上想明白，但知道从哪里开始看，对我来说已经很有用。\n\n把巴黎商学院的毕业这天留在这里。以后想起来，不只是多了一段学习经历，也会记得自己在工作之外，还能踏踏实实地完成一件挺想做的事。",
+      "工作之余读完国际金融，值得给自己鼓掌\n\n今天想给自己一个很干脆的评价：挺棒的，国际金融硕士读完了🎓 在职学习不可能每个阶段都安排得刚刚好，有时候顾得上这头、就顾不上那头。现在能顺利走到毕业，先允许自己高兴一下，也不用急着把这份开心说得很深刻。\n\n这段学习让我慢慢分清，判断一件事值不值得做，不能光看收益，也得看看资金怎么安排、风险能不能承受。过去觉得互不相干的那些概念，现在遇到问题时，至少知道可以怎么把它们放在一起看。\n\n毕业之后当然还会有很多东西要学，不过今天就先到这里。给巴黎商学院的这段学习留个好好的纪念，也给已经认真读完的自己说声毕业快乐。"
     ],
-    EMAP: [
-      "🎓毕业典礼打卡｜心理学管理这段路走完了\n今天参加巴黎商学院PSB毕业典礼，才真正意识到这段在职学习已经告一段落。过去很多管理问题，我会先找流程和制度的原因；读完应用心理学管理硕士后，更能看到沟通、动机、认知偏差和团队关系的影响。PSB是国家认可的法国商科管理学院，成立于1974年，拥有AACSB、EQUIS、AMBA三大认证，学术背景扎实。线上学习需要强自律，也让我学会在工作中马上验证课程方法。毕业这一刻，很感谢那个没有半途放弃的自己。",
-      "🧠毕业典礼后，发现自己看团队的方式变了\n参加巴黎商学院PSB毕业典礼时，脑子里闪过很多边工作边学习的晚上。应用心理学管理硕士带给我的，不只是几个理论名词，而是看待团队、沟通和决策的新角度。以前遇到管理问题容易急着给答案，现在会先观察人的需求、情绪和动机。PSB成立于1974年，是国家认可的法国商科管理学院，拥有AACSB、EQUIS、AMBA三大认证。毕业不是终点，更像提醒我把专业方法继续用在真实管理里。"
+    "EMAP": [
+      "应用心理学管理硕士，今天跟自己说毕业啦\n\n今天在巴黎商学院的学习正式告一段落，应用心理学管理硕士毕业啦🎓 参加毕业典礼的时候，想起了不少边工作边学习的日子。那时候只想着把一门门课学完，到了今天才意识到，已经好好走完了这么长的一段路。\n\n最想留下的收获，是我现在不那么急着给人下判断了。想法不同、配合不顺，有时候并不是谁不够认真，可能只是大家理解的事情并不一样。读完这个专业，我愿意先多听一会儿，再判断自己看到的究竟是什么。\n\n没有一下子变得特别会管理，也不用把这段学习说得多了不起。能带着一个自己用得上的变化毕业，我已经很满足了。今天先给这一段认真学过的时间，留个开心的记录。",
+      "心理学管理硕士毕业，我看团队的方式变了\n\n毕业这天很开心，也比想象中平静。读完巴黎商学院应用心理学管理硕士，最先想到的不是该怎么介绍这个学位，而是自己现在和人相处时，比以前多了一点耐心。那种变化不算特别明显，却是我愿意一直留着的。\n\n以前我很容易把沟通理解成「把我的意思讲清楚」。学过之后才发现，讲清楚只是一半，听懂对方为什么有不同感受，也是另一半。读完也不会忽然解决所有问题，但至少遇到分歧时，我知道不用太快把它归结成态度或者性格。\n\n边工作边读书，能有一点收获慢慢留在日常里，已经很值。今天不写太正式的毕业感言，就给这段学习画个圆圆的句号。毕业快乐，也谢谢自己坚持读到这里。"
     ],
-    EMLF: [
-      "👜毕业典礼打卡｜把热爱读成了专业底气\n今天参加巴黎商学院PSB毕业典礼，最想说的是：这段奢侈品与时尚管理硕士学习，让我对品牌的理解更完整了。以前看的是设计、审美和流行，现在更会去想品牌定位、客户体验、渠道运营和长期价值。PSB是国家认可的法国商科管理学院，成立于1974年，拥有AACSB、EQUIS、AMBA三大认证，在全法商学院排名中位居前列。线上学习并不轻松，但它让我在工作和热爱之间找到了更专业的连接。毕业快乐，继续向前。",
-      "✨毕业典礼这天，重新理解了时尚管理\n参加巴黎商学院PSB毕业典礼，突然觉得自己这一段学习很像给热爱装上了商业框架。奢侈品与时尚管理硕士让我不只关注好不好看，也开始理解品牌资产、零售体验、消费者洞察和可持续运营。PSB成立于1974年，是法国精英制商学院大学校联盟成员，拥有AACSB、EQUIS、AMBA三大认证，POST-BAC项目排名全法第4。线上学习考验时间管理，但也让我在工作之外持续进步。愿自己带着更专业的眼光继续走下去。"
+    "EMLF": [
+      "奢侈品与时尚管理硕士，毕业给自己鼓掌\n\n巴黎商学院奢侈品与时尚管理硕士毕业啦！今天最开心的，是回头看当初那个「想把喜欢的东西学明白」的决定，发现自己真的认真读完了。喜欢没有因为学习变得没意思，反而多了一些以前不会留意的地方。\n\n以前评价品牌，我容易先说好看不好看。读完之后，开始关心它为什么能被记住，有没有把想传达的东西在不同地方说清楚，以及顾客为什么愿意一直选择它。审美还是很重要，但现在我也愿意花心思理解支撑审美的经营选择。\n\n在职读书这段时间，未必每天都那么从容，不过能坚持下来，确实值得给自己鼓个掌。典礼这天就开开心心地记一次：学有所获，是很朴素、也很实在的高兴。",
+      "巴黎商学院毕业，这次把喜欢学得更明白\n\n毕业打卡！读巴黎商学院奢侈品与时尚管理硕士的时候，我没想到自己最感兴趣的部分，后来会是「品牌怎么做选择」。以前看的是它推出了什么，慢慢才开始想，它为什么选择做这些，又为什么愿意放弃另一些。\n\n消费者、品牌表达和零售运营，一开始对我来说都是不同的课程内容。毕业回头看，最有意思的是它们其实要互相配合。懂得多一点之后，我也更能理解，一个品牌能长期做下去，不只是因为某一次特别亮眼，还要有很多一致的决定。\n\n今天不写行业分析啦，就给顺利毕业这件事庆祝一下。工作以外还能有一段认真学自己喜欢的东西的时间，回想起来，真的很幸运，也真的很值得。"
     ],
-    EMEM: [
-      "📚毕业典礼打卡｜教育管理这段学习很值得\n今天参加巴黎商学院PSB毕业典礼，回头看教育管理硕士这段线上学习，真的有很多感慨。做教育工作久了，很容易被日常事务推着走，而课程让我重新看见组织治理、项目运营、团队协作和战略规划的重要性。PSB是国家认可的法国商科管理学院，成立于1974年，拥有AACSB、EQUIS、AMBA三大认证，也在全法商学院榜单中位居前列。在职学习不容易，但它让我把经验慢慢沉淀成方法。毕业这一刻，感谢坚持到最后的自己。",
-      "🎓毕业典礼之后，继续做更专业的教育管理者\n参加巴黎商学院PSB毕业典礼时，我最强烈的感受不是结束，而是终于把过去零散的教育管理经验重新梳理了一遍。读教育管理硕士，让我更系统地理解机构运营、人才培养、管理决策和长期发展。PSB成立于1974年，是国家认可的法国商科管理学院，拥有AACSB、EQUIS、AMBA三大认证，学术背景和商科视角都很扎实。线上学习需要自律，也让我在工作中不断验证所学。毕业快乐，接下来继续把教育这件事做深。"
+    "EMEM": [
+      "教育管理硕士毕业，这段在职学习读完了\n\n巴黎商学院教育管理硕士顺利毕业！以前总把毕业当成日历上一件还很远的事，今天参加典礼，终于可以把这段学习好好记一记。工作和课程并行的时候，注意力很容易都放在眼下，回头才发现自己其实走得比想象中远。\n\n读完教育管理，最大的收获是看事情不再只看某一个环节。课程做得好，离不开适合的目标、配合的人和能落实的安排。现在再想什么叫「有效」，我会多想一步：对谁有效，又能不能持续。这几个简单的问题，读过之后才觉得特别实用。\n\n毕业快乐。之后还是会继续琢磨教育里的事，但今天只想先庆祝一下。能把自己想学的专业踏踏实实读完，就是件挺让人骄傲的事。",
+      "巴黎商学院毕业啦，教育管理这段路很值\n\n给在职读研这件事交个结果：巴黎商学院教育管理硕士毕业了🎓 开学时觉得最难的是开始，读下来发现，更难得的是在工作和学习都很忙的时候，还能给自己留一点认真想问题的时间。今天能毕业，很踏实，也很开心。\n\n这个专业带给我的变化，是更愿意先想清楚教育到底要解决什么，再去讨论管理上怎么做。有些办法看起来快，未必适合实际学习的人；有些工作不显眼，却会影响一件事情能不能坚持下去。以前会盯着进度，现在也会多看看过程本身。\n\n想说的毕业感言没有很多。希望之后还愿意问问题，也愿意承认有些问题没有一个固定答案。今天就记一件最确定的事：这段在职学习，顺利读完了。"
+    ],
+    "MBA": [
+      "巴黎商学院MBA毕业，给这段在职生活留念\n\nMBA 毕业快乐！今天参加巴黎商学院的毕业典礼，想到自己真的在工作之外把这段学习完成了，还是忍不住想多开心一会儿。过去不一定每项安排都刚好，也不是每次学习都特别顺利，但最后能到今天，就值得很认真地为自己庆祝一下。\n\n工商管理硕士读下来，最喜欢的变化是看问题没那么容易只挑一个角度。一个决定听起来可行，还要问目标是什么、资源够不够、团队能不能落实。不是要把每件简单的事都想复杂，而是至少知道哪些地方不能想得太简单。\n\n以前会问读完之后应该立刻做出什么改变。现在觉得，能把这些判断慢慢用到日常，已经是不错的收获。至于今天，先开开心心发条毕业打卡。",
+      "在职读完MBA，这段学习真的没有白过\n\n今天可以很开心地说，巴黎商学院工商管理硕士毕业啦！入学时想把管理学得系统一点，到了毕业，最实在的感受是很多以前说不清楚的事情，现在终于能慢慢讲明白。工作忙归忙，愿意把这段时间留给学习，我觉得挺值。\n\n读 MBA 对我来说，不是从此遇到什么问题都知道标准答案，而是更会分清楚，自己是在判断一件事值不值得做，还是在考虑它到底能不能做成。以前这两件事很容易混在一起，现在碰到不确定的地方，也能更自然地承认还缺哪些信息。\n\n今天最想记住的是这个阶段走完了，而且我是开心地走到这里的。毕业不是给自己又派一个任务，先好好高兴一下。"
+    ],
+    "DBA": [
+      "巴黎商学院DBA毕业，终于能说我读完啦\n\n巴黎商学院工商管理博士毕业啦！开学时觉得这段学习很长，今天走到毕业才发现，真正让人舍不得的不是那个结束的日期，而是自己曾经愿意把工作之外的时间，认真留给一个想研究明白的问题。能走到现在，今天先好好高兴一下。\n\n读完 DBA，最想留下的是做判断时那一点耐心。一个解释听起来合理，不代表证据就足够；可能有不同的原因，也可能还缺一点关键信息。以前我更在意事情能不能尽快得出结论，现在会问，自己凭什么相信这个结论，又有哪些地方没法确定。\n\n不会因为毕业就把这个习惯放下。不过今天不急着谈下一步，给这段学习留一个高高兴兴的纪念。",
+      "工商管理博士毕业，给这段读博时光留念\n\n今天想记录一个挺重要的进度：我的巴黎商学院 DBA 读完了🎓 读博并不会让工作突然变轻松，也不是每个阶段都能按原来的计划往前走。真正到毕业这天，我反而不太想把过程说得多辛苦，只想承认自己挺开心，也挺为这段坚持高兴。\n\n读工商管理博士带给我的变化，是可以更自然地接受有些问题暂时没有答案。研究不一定帮我把每件事都解释清楚，但让我知道怎样把自己知道的和还不知道的分开，怎样在有依据的时候再开口。这份收获带回工作里，也会慢慢用得上。\n\n给这一段工作和学习并行的时间道个别。今天毕业，先给自己说一句辛苦了，也说一句毕业快乐。"
     ]
   }
 };
 
-const generalTags = "#巴黎商学院 #布克在职研 #布克硕博 #在职研究生 #在职硕士";
+const generalTags = "#巴黎商学院 #高顿布克 #高顿布克硕博 #高顿布克 #在职研究生 #在职硕士";
 const programTags = {
   EMIF: "#金融硕士 #金融",
   EMAP: "#心理学硕士 #心理学",
   EMLF: "#奢侈品与时尚管理硕士 #时尚管理硕士",
-  EMEM: "#教育管理硕士 #教育管理"
-};
-
-const copyRules = {
-  titleMinChars: 18,
-  titleMaxChars: 20,
-  minChars: 250,
-  maxChars: 300,
-  duration: "1年",
-  bannedTerms: ["塞纳", "法国巴黎", "远赴巴黎", "巴黎金融", "奢侈品之都", "时尚之都", "身在法国", "身在巴黎", "在巴黎", "去巴黎", "巴黎参加", "上海", "法国留学", "巴黎留学"],
-  requiredGeneralTags: generalTags.split(/\s+/)
-};
-
-const aiPromptRules = [
-  "标题控制在18-20个字之间。",
-  "正文必须是小红书风格、真实学员视角。",
-  "根据用户选择的开学典礼或毕业典礼输出对应场景文案。",
-  "正文控制在250-300字之间，并明确提及学制1年。",
-  "不得提及身在法国巴黎、去巴黎、塞纳河畔、上海等地点表达，只写参加典礼。",
-  "内容保持真实，只使用巴黎商学院给定事实。",
-  "必须带通用标签和所选专业对应标签。"
-];
-
-const sceneNotes = {
-  opening: "给今天的自己做个记录，也提醒接下来1年的我别只收藏目标，要按时上课、认真复盘，把每一次输入变成真实进步。",
-  graduation: "给这1年的学习做个记录，也提醒毕业后的我别把学习停在典礼这天，要继续复盘、继续实践，把所学变成长期能力。"
+  EMEM: "#教育管理硕士 #教育管理",
+  MBA: "#MBA #工商管理硕士",
+  DBA: "#DBA #工商管理博士 #在职博士"
 };
 
 let currentMode = null;
 let currentProgram = 'EMIF';
 let isGenerating = false;
+let displayedDraft = null;
+const draftKey = 'psb:last-copy:' + location.pathname + ':' + (new URLSearchParams(location.search).get('campaign') || 'default');
+
+function restoreCopiedDraft(){
+  try {
+    const draft = JSON.parse(localStorage.getItem(draftKey));
+    if (!draft || !['opening','graduation'].includes(draft.mode) ||
+        !Object.prototype.hasOwnProperty.call(programTags, draft.program) ||
+        typeof draft.text !== 'string' || !draft.text.trim()) return;
+    draft.text = draft.text.replace(/#布克在职研(?:[ \t]*#布克硕博)?|#布克硕博/g, '#高顿布克 #高顿布克硕博 #高顿布克');
+    setMode(draft.mode);
+    selectProgram(draft.program);
+    displayedDraft = draft;
+    renderGeneratedContent(document.getElementById('content-container'), draft.text);
+    document.getElementById('output-wrap').classList.remove('hidden');
+    document.getElementById('copy-btn').classList.add(draft.mode);
+    document.getElementById('submit-text').textContent = draft.mode === 'opening' ? '换一篇开学文案' : '换一篇毕业文案';
+  } catch {
+    // Browser storage may be disabled inside an embedded preview.
+  }
+}
 
 function setMode(mode){
   if (isGenerating) return;
   currentMode = mode;
+  document.getElementById('mode-opening').setAttribute('aria-pressed', String(mode === 'opening'));
+  document.getElementById('mode-graduation').setAttribute('aria-pressed', String(mode === 'graduation'));
 
   document.getElementById('mode-opening').classList.remove('active','opening','graduation');
   document.getElementById('mode-graduation').classList.remove('active','opening','graduation');
@@ -644,7 +754,7 @@ function setMode(mode){
 function selectProgram(p){
   if (isGenerating) return;
   currentProgram = p;
-  ['EMIF','EMAP','EMLF','EMEM'].forEach(k=>{
+  Object.keys(programTags).forEach(k=>{
     document.getElementById('prog-'+k).classList.remove('selected');
   });
   document.getElementById('prog-'+p).classList.add('selected');
@@ -653,6 +763,8 @@ function selectProgram(p){
 async function generateContent(){
   if (isGenerating || !currentMode) return;
   isGenerating = true;
+  document.getElementById('copy-selection').hidden = true;
+  document.getElementById('content-container').hidden = false;
   const wrap = document.getElementById('output-wrap');
   const container = document.getElementById('content-container');
   const sub = document.getElementById('submit');
@@ -678,6 +790,7 @@ async function generateContent(){
     }
 
     if (!full) full = buildFallbackContent(currentMode, currentProgram);
+    displayedDraft = { mode: currentMode, program: currentProgram, text: full };
     renderGeneratedContent(container, full);
   } finally {
     sub.disabled = false;
@@ -706,8 +819,9 @@ async function requestApiContent(mode, program){
 
 function buildFallbackContent(mode, program){
   const templates = copywritingDatabase[mode][program];
-  const txt = templates[Math.floor(Math.random()*templates.length)];
-  return txt + '\n\n' + sceneNotes[mode] + '\n\n' + generalTags + '\n' + programTags[program];
+  const text = templates[Math.floor(Math.random()*templates.length)];
+  const tags = program === 'DBA' ? '#巴黎商学院 #高顿布克 #高顿布克硕博 #高顿布克' : generalTags;
+  return text + '\n\n' + tags + '\n' + programTags[program];
 }
 
 function renderGeneratedContent(container, full){
@@ -726,37 +840,56 @@ function escapeHtml(s){
   return s.replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"}[c]));
 }
 
-function copyContent(){
-  const text = document.getElementById('content-container').innerText;
-  if (navigator.clipboard){
-    navigator.clipboard.writeText(text).then(()=>{
-      showToast('复制成功 · 可粘贴至小红书','ok');
-      trackCopyEvent();
-    }).catch(()=>fallbackCopy(text));
-  } else {
-    fallbackCopy(text);
-  }
-}
-function fallbackCopy(text){
-  const ta = document.createElement('textarea');
-  ta.value = text; ta.style.position='absolute'; ta.style.left='-9999px';
-  document.body.appendChild(ta); ta.select();
+async function copyContent(){
+  if (isGenerating || !displayedDraft) return;
+  const draft = displayedDraft;
+  const text = draft.text;
   try {
-    const copied = document.execCommand('copy');
-    if (!copied) throw new Error('copy failed');
-    showToast('复制成功','ok');
-    trackCopyEvent();
+    localStorage.setItem(draftKey, JSON.stringify(draft));
+  } catch {
+    // Keep copying available when saving a draft is blocked.
   }
-  catch(e){ showToast('请手动选择文本复制','err'); }
-  document.body.removeChild(ta);
+  const field = document.getElementById('copy-selection');
+  const output = document.getElementById('content-container');
+  field.value = text;
+  field.hidden = false;
+  output.hidden = true;
+  field.focus();
+  field.select();
+  field.setSelectionRange(0, text.length);
+
+  // Embedded browsers may only allow this command during the original tap.
+  let copied = false;
+  try {
+    copied = document.execCommand('copy');
+  } catch {}
+  if (!copied) {
+    try {
+      await navigator.clipboard.writeText(text);
+      copied = true;
+    } catch {}
+  }
+  if (displayedDraft === draft && !isGenerating) {
+    if (!copied) {
+      field.focus();
+      field.select();
+      field.setSelectionRange(0, text.length);
+      showToast('全文已选中，点系统菜单的“复制”','info');
+      return;
+    }
+    field.hidden = true;
+    output.hidden = false;
+    showToast('已复制整篇文案','ok');
+  }
+  if (copied) trackCopyEvent(draft);
 }
 
-function trackCopyEvent(){
+function trackCopyEvent(draft){
   if (location.protocol === 'file:') return;
 
   const payload = JSON.stringify({
-    mode: currentMode,
-    program: currentProgram,
+    mode: draft.mode,
+    program: draft.program,
     campaign: new URLSearchParams(location.search).get('campaign') || 'default'
   });
 
@@ -778,15 +911,18 @@ function showToast(msg, type){
   const txt = document.getElementById('toast-text');
   const ico = document.getElementById('toast-ico');
   txt.textContent = msg;
-  t.classList.remove('ok','err');
+  t.classList.remove('ok','err','info');
   t.classList.add(type);
-  ico.textContent = type==='err' ? '!' : '✓';
+  ico.hidden = type === 'info';
+  ico.style.display = ico.hidden ? 'none' : '';
   t.classList.add('show');
   clearTimeout(t._timer);
   t._timer = setTimeout(()=>t.classList.remove('show'), 2600);
 }
 
 selectProgram('EMIF');
+restoreCopiedDraft();
+document.getElementById('wechat-paste-tip').hidden = !/MicroMessenger/i.test(navigator.userAgent);
 </script>
 </body>
 </html>
