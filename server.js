@@ -2,6 +2,7 @@ const http = require('http');
 const fs = require('fs');
 const path = require('path');
 const { createSQLite, createPostgres } = require('./checkin-store.js');
+const fallback = require('./fallback-store.js');
 
 const ROOT = __dirname;
 const PORT = Number(process.env.PORT || 3000);
@@ -22,6 +23,18 @@ function checkinStore() {
     }).catch(error => {openStats=undefined;throw error;});
   }
   return openStats;
+}
+
+let openFallback;
+function fallbackStore(){
+  if(!openFallback){
+    openFallback=Promise.resolve().then(()=>{
+      if(process.env.PSB_STATS_DATABASE_URL)return fallback.createPostgres(process.env.PSB_STATS_DATABASE_URL);
+      if(process.env.RENDER==='true')throw new Error('PSB fallback requires persistent database.');
+      return fallback.createSQLite(DATA_DIR);
+    }).catch(error=>{openFallback=undefined;throw error;});
+  }
+  return openFallback;
 }
 
 const PROGRAMS = {
@@ -150,6 +163,13 @@ const server = http.createServer(async (req, res) => {
       return handleCopyStats(req, res, url);
     }
 
+    if (req.method === 'GET' && url.pathname === '/api/fallback-status') {
+      return handleFallbackStatus(req,res,url);
+    }
+    if (req.method === 'POST' && url.pathname === '/api/fallback') {
+      return handleFallback(req,res);
+    }
+
     if (req.method === 'POST' && url.pathname === '/api/generate') {
       return handleGenerate(req, res);
     }
@@ -212,6 +232,32 @@ async function handleCopyStats(req, res, url, summaryOnly=false) {
     return sendJson(res,200,{...result,...grouped,today:grouped.byDate[todayKey]||0,todayKey,timeZone:STATS_TIME_ZONE});
   } catch {
     return sendJson(res,503,{error:'CHECKIN_STATS_UNAVAILABLE'});
+  }
+}
+
+async function handleFallback(req,res){
+  res.setHeader('Cache-Control','no-store');
+  const q=await readJsonBody(req).catch(()=>null);
+  const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+  if(!q||typeof q.requestId!=='string'||!uuid.test(q.requestId)||typeof q.mode!=='string'||!Object.hasOwn(MODES,q.mode)||typeof q.program!=='string'||!Object.hasOwn(PROGRAMS,q.program)){
+    return sendJson(res,400,{error:'INVALID_FALLBACK_REQUEST'});
+  }
+  try{
+    const event={mode:q.mode,program:q.program,requestId:q.requestId.toLowerCase()};
+    const {status,...data}=TEST_STATS?fallback.preview(event):await (await fallbackStore()).allocate(event);
+    return sendJson(res,status,data);
+  }catch{
+    return sendJson(res,503,{error:'FALLBACK_UNAVAILABLE'});
+  }
+}
+async function handleFallbackStatus(req,res,url){
+  res.setHeader('Cache-Control','no-store');
+  if(!isStatsRequestAuthorized(req,url))return sendJson(res,401,{error:'UNAUTHORIZED'});
+  try{
+    const remaining=TEST_STATS?fallback.emptyInventory():await (await fallbackStore()).inventory();
+    return sendJson(res,200,{remaining,total:Object.values(remaining).reduce((s,n)=>s+n,0),testMode:TEST_STATS});
+  }catch{
+    return sendJson(res,503,{error:'FALLBACK_UNAVAILABLE'});
   }
 }
 
@@ -355,7 +401,7 @@ function serveStatic(req, res, pathname) {
 function isHiddenOrIgnored(filePath) {
   const rel = path.relative(ROOT, filePath);
   const parts = rel.split(path.sep);
-  return rel.startsWith('.') || parts.includes('node_modules') || parts.includes('data') || ['server.js','package.json','checkin-store.js','package-lock.json','stats.test.js','patch.py'].includes(rel) || /(?:\.sqlite(?:-(?:wal|shm))?|copy-stats\.json)$/u.test(rel);
+  return rel.startsWith('.') || parts.includes('node_modules') || parts.includes('data') || ['server.js','package.json','checkin-store.js','fallback-store.js','fallback-library.json','fallback.test.js','package-lock.json','stats.test.js','patch.py'].includes(rel) || /(?:\.sqlite(?:-(?:wal|shm))?|copy-stats\.json)$/u.test(rel);
 }
 
 function readJsonBody(req) {
