@@ -3,6 +3,9 @@ const {test}=require('node:test'), a=require('node:assert/strict'), fs=require('
 const path=require('node:path'),net=require('node:net'),os=require('node:os'),vm=require('node:vm');
 const {once}=require('node:events'),{spawn}=require('node:child_process'),{randomUUID,webcrypto}=require('node:crypto');
 const inv=require('./fallback-library.json');
+const totalInventory=inv.length;
+const openingMBA=inv.filter(x=>x.mode==='opening'&&x.program==='MBA').length;
+const graduatingDBA=inv.filter(x=>x.mode==='graduation'&&x.program==='DBA').length;
 const {createPostgres}=require('./fallback-store.js');
 const input=(program='MBA',mode='opening',requestId=randomUUID())=>({mode,program,requestId});
 async function start(dir,extra={}){
@@ -16,19 +19,19 @@ async function start(dir,extra={}){
 }
 test('HTTP allocates once under concurrent requests, replays across restart, and exhausts only that group',async()=>{
  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'psb-fallback-http-'));
- const first=input(), second=input(), third=input();
+ const requests=Array.from({length:openingMBA+1},()=>input()).flatMap(x=>[x,x]);
  let app=await start(dir);
  try{
    a.equal((await app.req('/api/fallback-status'))[0],401);
-   a.equal((await app.req('/api/fallback-status?token=test'))[1].total,144);
-   a.equal((await app.req('/api/fallback',{...first,mode:'else'}))[0],400);
+   a.equal((await app.req('/api/fallback-status?token=test'))[1].total,totalInventory);
+   a.equal((await app.req('/api/fallback',{...requests[0],mode:'else'}))[0],400);
    a.equal((await fetch(app.host+'/fallback-library.json')).status,404);
-   const outcomes=await Promise.all([first,first,second,second,third].map(x=>app.req('/api/fallback',x)));
+   const outcomes=await Promise.all(requests.map(x=>app.req('/api/fallback',x)));
    const fresh=outcomes.filter(row=>row[1].replay===false).map(row=>row[1]);
-   a.equal(fresh.length,2);a.equal(new Set(fresh.map(row=>row.id)).size,2);
+   a.equal(fresh.length,openingMBA);a.equal(new Set(fresh.map(row=>row.id)).size,openingMBA);
    a.equal(outcomes.filter(x=>x[0]===409).length>=1,true);
    const picked=outcomes.find(x=>x[0]===200)[1];
-   const winner=[first,first,second,second,third][outcomes.findIndex(x=>x[0]===200)];
+   const winner=requests[outcomes.findIndex(x=>x[0]===200)];
    a.equal((await app.req('/api/fallback',{...winner,program:'DBA'}))[1].error,'REQUEST_SELECTION_MISMATCH');
    a.equal((await app.req('/api/fallback',input()))[1].error,'FALLBACK_EXHAUSTED');
    a.equal((await app.req('/api/fallback',input('MBA','graduation')))[0],200);
@@ -36,12 +39,12 @@ test('HTTP allocates once under concurrent requests, replays across restart, and
    await app.close();app=await start(dir);
    const replay=(await app.req('/api/fallback',winner))[1];
    a.equal(replay.id,picked.id);a.equal(replay.content,picked.content);a.equal(replay.replay,true);
-   a.equal((await app.req('/api/fallback-status?token=test'))[1].total,141);
+   a.equal((await app.req('/api/fallback-status?token=test'))[1].total,totalInventory-openingMBA-1);
    await app.close();app=await start(dir,{NODE_ENV:'staging'});
-   const preview=(await app.req('/api/fallback',first))[1];
-   a.equal(preview.testMode,true);a.equal((await app.req('/api/fallback-status?token=test'))[1].total,144);
+   const preview=(await app.req('/api/fallback',requests[0]))[1];
+   a.equal(preview.testMode,true);a.equal((await app.req('/api/fallback-status?token=test'))[1].total,totalInventory);
    await app.close();app=await start(dir);
-   a.equal((await app.req('/api/fallback-status?token=test'))[1].total,141);
+   a.equal((await app.req('/api/fallback-status?token=test'))[1].total,totalInventory-openingMBA-1);
  }finally{await app.close();fs.rmSync(dir,{recursive:true,force:true});}
 });
 test('browser tries AI once, retries the same backup request across reload, and starts fresh on next explicit generation',async()=>{
@@ -76,12 +79,12 @@ test('Postgres SQL locks and saved snapshots work in a clean isolated database',
  const pool={on(){},connect:async()=>{let release;const old=tail;tail=new Promise(r=>{release=r});await old;return {query:(...v)=>sql.query(...v),release};},query:(...v)=>sql.query(...v),end:()=>sql.close()};
  const store=await createPostgres('',pool);
  try{
-   a.equal(Object.values(await store.inventory()).reduce((s,n)=>s+n,0),144);
+   a.equal(Object.values(await store.inventory()).reduce((s,n)=>s+n,0),totalInventory);
    const q=input('DBA','graduation');
    const x=await store.allocate(q),y=await store.allocate(q);
    a.ok(inv.some(r=>r.id===x.id&&r.content===x.content));
    a.equal(y.replay,true);a.equal(x.id,y.id);a.equal(x.content,y.content);
    a.equal((await store.allocate({...q,program:'EMEM'})).error,'REQUEST_SELECTION_MISMATCH');
-   a.equal((await store.inventory())['graduation:DBA'],9);
+   a.equal((await store.inventory())['graduation:DBA'],graduatingDBA-1);
  }finally{await store.close();}
 });
