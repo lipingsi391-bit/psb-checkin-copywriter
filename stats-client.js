@@ -27,7 +27,7 @@
     latest.participants=Math.max(latest.participants,data.participants);
     total.textContent=latest.total.toLocaleString('zh-CN');
     users.textContent=latest.participants.toLocaleString('zh-CN');
-    status.textContent=data.testMode?'测试模式，不计入正式统计。':'按成功复制去重，不代表实际发帖；人数按浏览器估算。';
+    status.textContent=data.testMode?'测试模式，不计入正式统计。':'';
   }
   function pending(){
     const events=new Map(mem);
