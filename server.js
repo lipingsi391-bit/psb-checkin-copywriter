@@ -1,16 +1,28 @@
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
+const { createSQLite, createPostgres } = require('./checkin-store.js');
 
 const ROOT = __dirname;
 const PORT = Number(process.env.PORT || 3000);
 const HOST = process.env.HOST || '0.0.0.0';
 const MAX_BODY_BYTES = 1024 * 32;
 const DATA_DIR = process.env.DATA_DIR || path.join(ROOT, 'data');
-const COPY_STATS_FILE = process.env.COPY_STATS_FILE || process.env.STATS_FILE || path.join(DATA_DIR, 'copy-stats.json');
 const STATS_TIME_ZONE = process.env.STATS_TIME_ZONE || 'Asia/Shanghai';
 
 loadDotEnv(path.join(ROOT, '.env'));
+const TEST_STATS = ['staging','test'].includes(process.env.NODE_ENV) || process.env.PSB_STATS_TEST_MODE === '1';
+let openStats;
+function checkinStore() {
+  if (!openStats) {
+    openStats = Promise.resolve().then(() => {
+      if (process.env.PSB_STATS_DATABASE_URL && !TEST_STATS) return createPostgres(process.env.PSB_STATS_DATABASE_URL);
+      if (process.env.RENDER === 'true' && !TEST_STATS) throw new Error('PSB statistics require persistent database.');
+      return createSQLite(DATA_DIR);
+    }).catch(error => {openStats=undefined;throw error;});
+  }
+  return openStats;
+}
 
 const PROGRAMS = {
   MBA: {
@@ -110,6 +122,9 @@ const server = http.createServer(async (req, res) => {
       return handleScan(req, res, url);
     }
 
+    if (req.method === 'GET' && url.pathname === '/api/stats') {
+      return handleCopyStats(req, res, url, true);
+    }
     if (req.method === 'POST' && url.pathname === '/api/copy-event') {
       return handleCopyEvent(req, res);
     }
@@ -151,41 +166,40 @@ function handleScan(req, res, url) {
 }
 
 async function handleCopyEvent(req, res) {
-  const body = await readJsonBody(req);
+  const body = await readJsonBody(req).catch(() => null);
+  const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+  const sha = /^[0-9a-f]{64}$/i;
+  if (!body || typeof body.browserId !== 'string' || !uuid.test(body.browserId) ||
+      typeof body.contentHash !== 'string' || !sha.test(body.contentHash) ||
+      typeof body.mode !== 'string' || !Object.hasOwn(MODES, body.mode) ||
+      typeof body.program !== 'string' || !Object.hasOwn(PROGRAMS, body.program)) {
+    return sendJson(res, 400, { error: 'INVALID_COPY_EVENT' });
+  }
+  if (TEST_STATS || body.testMode === true) return sendJson(res, 200, {total:0,participants:0,counted:false,testMode:TEST_STATS});
   try {
-    const stats = recordCopy(body);
-    const todayKey = getDateKey();
-    return sendJson(res, 200, {
-      ok: true,
-      total: stats.total,
-      today: stats.byDate[todayKey] || 0
-    });
-  } catch (err) {
-    console.error('Failed to record copy event:', err);
-    return sendJson(res, 500, { error: 'COPY_EVENT_FAILED' });
+    const store = await checkinStore();
+    const now = new Date();
+    const counted = await store.record({browserId:body.browserId.toLowerCase(),contentHash:body.contentHash.toLowerCase(),mode:body.mode,program:body.program,campaign:sanitizeCounterKey(typeof body.campaign==='string'?body.campaign:'default'),dateKey:getDateKey(now),createdAt:now.toISOString()});
+    return sendJson(res, 200, { ...await store.totals(), counted, testMode:false });
+  } catch {
+    return sendJson(res, 503, { error: 'CHECKIN_STATS_UNAVAILABLE' });
   }
 }
 
-function handleCopyStats(req, res, url) {
-  if (!isStatsRequestAuthorized(req, url)) {
-    return sendJson(res, 401, { error: 'UNAUTHORIZED' });
+async function handleCopyStats(req, res, url, summaryOnly=false) {
+  res.setHeader('Cache-Control','no-store');
+  if (!summaryOnly && !isStatsRequestAuthorized(req, url)) return sendJson(res, 401, { error:'UNAUTHORIZED' });
+  try {
+    const store = TEST_STATS ? null : await checkinStore();
+    const counts = store ? await store.totals() : {total:0,participants:0};
+    const result = {...counts,metric:'unique_copies',participantMetric:'unique_browsers_with_copies',testMode:TEST_STATS};
+    if (summaryOnly) return sendJson(res,200,result);
+    const grouped = store ? await store.breakdown() : {byDate:{},byMode:{},byProgram:{},byCampaign:{}};
+    const todayKey=getDateKey();
+    return sendJson(res,200,{...result,...grouped,today:grouped.byDate[todayKey]||0,todayKey,timeZone:STATS_TIME_ZONE});
+  } catch {
+    return sendJson(res,503,{error:'CHECKIN_STATS_UNAVAILABLE'});
   }
-
-  const stats = readCopyStats();
-  const todayKey = getDateKey();
-  return sendJson(res, 200, {
-    metric: 'copy',
-    total: stats.total,
-    today: stats.byDate[todayKey] || 0,
-    todayKey,
-    timeZone: STATS_TIME_ZONE,
-    byDate: stats.byDate,
-    byMode: stats.byMode,
-    byProgram: stats.byProgram,
-    byCampaign: stats.byCampaign,
-    lastCopiedAt: stats.lastCopiedAt,
-    updatedAt: stats.updatedAt
-  });
 }
 
 async function handleGenerate(req, res) {
@@ -325,7 +339,7 @@ function serveStatic(req, res, pathname) {
 function isHiddenOrIgnored(filePath) {
   const rel = path.relative(ROOT, filePath);
   const parts = rel.split(path.sep);
-  return rel.startsWith('.') || parts.includes('node_modules') || parts.includes('data') || rel === 'server.js' || rel === 'package.json';
+  return rel.startsWith('.') || parts.includes('node_modules') || parts.includes('data') || ['server.js','package.json','checkin-store.js','package-lock.json','stats.test.js','patch.py'].includes(rel) || /(?:\.sqlite(?:-(?:wal|shm))?|copy-stats\.json)$/u.test(rel);
 }
 
 function readJsonBody(req) {
@@ -374,66 +388,6 @@ function loadDotEnv(filePath) {
     const value = trimmed.slice(eq + 1).trim().replace(/^["']|["']$/g, '');
     if (key && process.env[key] == null) process.env[key] = value;
   }
-}
-
-function recordCopy(body = {}) {
-  const campaign = sanitizeCounterKey(body.campaign || 'default');
-  const mode = MODES[body.mode] ? body.mode : 'unknown';
-  const program = PROGRAMS[body.program] ? body.program : 'unknown';
-  const now = new Date().toISOString();
-  const dateKey = getDateKey(new Date(now));
-  const stats = readCopyStats();
-
-  stats.createdAt ||= now;
-  stats.total = Number(stats.total || 0) + 1;
-  stats.byDate[dateKey] = Number(stats.byDate[dateKey] || 0) + 1;
-  stats.byMode[mode] = Number(stats.byMode[mode] || 0) + 1;
-  stats.byProgram[program] = Number(stats.byProgram[program] || 0) + 1;
-  stats.byCampaign[campaign] = Number(stats.byCampaign[campaign] || 0) + 1;
-  stats.lastCopiedAt = now;
-  stats.updatedAt = now;
-
-  writeCopyStats(stats);
-  return stats;
-}
-
-function readCopyStats() {
-  const fallback = {
-    metric: 'copy',
-    total: 0,
-    byDate: {},
-    byMode: {},
-    byProgram: {},
-    byCampaign: {},
-    createdAt: null,
-    updatedAt: null,
-    lastCopiedAt: null
-  };
-
-  if (!fs.existsSync(COPY_STATS_FILE)) return fallback;
-
-  try {
-    const parsed = JSON.parse(fs.readFileSync(COPY_STATS_FILE, 'utf8'));
-    return {
-      ...fallback,
-      ...parsed,
-      total: Number(parsed.total || 0),
-      byDate: parsed.byDate && typeof parsed.byDate === 'object' ? parsed.byDate : {},
-      byMode: parsed.byMode && typeof parsed.byMode === 'object' ? parsed.byMode : {},
-      byProgram: parsed.byProgram && typeof parsed.byProgram === 'object' ? parsed.byProgram : {},
-      byCampaign: parsed.byCampaign && typeof parsed.byCampaign === 'object' ? parsed.byCampaign : {}
-    };
-  } catch (err) {
-    console.error('Failed to read copy stats:', err);
-    return fallback;
-  }
-}
-
-function writeCopyStats(stats) {
-  fs.mkdirSync(DATA_DIR, { recursive: true });
-  const tempFile = `${COPY_STATS_FILE}.tmp`;
-  fs.writeFileSync(tempFile, `${JSON.stringify(stats, null, 2)}\n`);
-  fs.renameSync(tempFile, COPY_STATS_FILE);
 }
 
 function getDateKey(date = new Date()) {

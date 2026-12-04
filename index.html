@@ -430,6 +430,9 @@
     font-size:11px;color:var(--ink-3);letter-spacing:1.5px;
   }
 
+  .checkin-metrics{margin:14px 0 10px;color:var(--brand-blue);font-size:13px;line-height:1.6}
+  .checkin-metrics strong{font-variant-numeric:tabular-nums}
+  .checkin-status{display:block;font-size:11px;color:#586276}
   /* ============ Footer ============ */
   .foot{
     padding:24px 22px 30px;
@@ -613,6 +616,10 @@
     </div>
 
     <div class="foot">
+      <div class="checkin-metrics" aria-label="打卡统计">
+        累计打卡 <strong id="checkin-total">—</strong> 篇 · <strong id="checkin-participants">—</strong> 人参与
+        <span class="checkin-status" id="checkin-status">按成功复制去重，不代表实际发帖；人数按浏览器估算。</span>
+      </div>
       <a class="album-btn" href="https://live.pailixiang.com/album/a14463655558" target="_blank" rel="noopener noreferrer">点击进入直播相册</a>
       <div class="divider">
         <span class="bar"></span>
@@ -632,6 +639,7 @@
     <span id="toast-text">复制成功</span>
   </div>
 
+<script src="/stats-client.js"></script>
 <script>
 const copywritingDatabase = {
   "opening": {
@@ -881,29 +889,7 @@ async function copyContent(){
     output.hidden = false;
     showToast('已复制整篇文案','ok');
   }
-  if (copied) trackCopyEvent(draft);
-}
-
-function trackCopyEvent(draft){
-  if (location.protocol === 'file:') return;
-
-  const payload = JSON.stringify({
-    mode: draft.mode,
-    program: draft.program,
-    campaign: new URLSearchParams(location.search).get('campaign') || 'default'
-  });
-
-  if (navigator.sendBeacon) {
-    const sent = navigator.sendBeacon('/api/copy-event', new Blob([payload], {type: 'application/json'}));
-    if (sent) return;
-  }
-
-  fetch('/api/copy-event', {
-    method: 'POST',
-    headers: {'Content-Type':'application/json'},
-    body: payload,
-    keepalive: true
-  }).catch((err)=>console.warn('Copy tracking failed:', err));
+  if (copied) void window.psbStats?.recordCopy(draft.text,draft.mode,draft.program);
 }
 
 function showToast(msg, type){
